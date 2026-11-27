@@ -8,6 +8,8 @@
 
 Lights, fans, and air conditioners left running in empty classrooms, corridors, and hostel common areas lead to significant daily energy waste. WattWatch bridges the gap between students and campus maintenance by making energy-wastage reporting fast, structured, and actionable—automatically routing alerts to the appropriate hostel warden or block supervisor.
 
+<img width="332" height="710" alt="Screenshot 2026-11-23 at 12 31 09 PM" src="https://github.com/user-attachments/assets/8307bb61-2941-44ef-a1d5-59aeae946052" />
+
 ---
 
 ## ✨ Key Features

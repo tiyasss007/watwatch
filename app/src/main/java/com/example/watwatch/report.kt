@@ -197,9 +197,25 @@ suspend fun fetchReportsFromGoogleSheet(): List<ReportItem> = withContext(Dispat
             for (i in 0 until jsonArray.length()) {
                 val jsonObject = jsonArray.getJSONObject(i)
                 val rawTime = jsonObject.optString("time", "Just now")
-                val formattedTime = if (rawTime.length > 16) rawTime.take(16) else rawTime
+                
+                // Parse "Sat Nov 28 2026 13:23:26 GMT+0530..." into "Nov 28 13:23"
+                val timeStr = if (rawTime.length > 20) {
+                    val parts = rawTime.split(" ")
+                    if (parts.size >= 5) {
+                        "${parts[1]} ${parts[2]} ${parts[4].take(5)}"
+                    } else rawTime.take(16)
+                } else rawTime.take(16)
+                
                 val desc = jsonObject.optString("description", "")
                 val title = jsonObject.optString("title", if (desc.length > 20) desc.take(20) + "..." else desc)
+
+                // Force parsing isResolved properly
+                val isResolvedRaw = jsonObject.opt("isResolved")
+                val isResolved = when (isResolvedRaw) {
+                    is Boolean -> isResolvedRaw
+                    is String -> isResolvedRaw.equals("true", ignoreCase = true)
+                    else -> false
+                }
 
                 resultList.add(
                     ReportItem(
@@ -207,12 +223,12 @@ suspend fun fetchReportsFromGoogleSheet(): List<ReportItem> = withContext(Dispat
                         name = jsonObject.optString("name", "Anonymous"),
                         location = jsonObject.optString("location", "Unknown"),
                         description = desc,
-                        isResolved = jsonObject.optBoolean("isResolved", false),
-                        time = formattedTime
+                        isResolved = isResolved,
+                        time = timeStr
                     )
                 )
             }
-            resultList
+            resultList.reversed() // Show newest first
         } else {
             emptyList()
         }

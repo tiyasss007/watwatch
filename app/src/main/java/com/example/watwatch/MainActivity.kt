@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material.icons.outlined.Apartment
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
@@ -314,228 +315,283 @@ fun HomeScreen(
     onLogoutClick: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var reports by remember { mutableStateOf(listOf<ReportItem>()) }
+    var isLoading by remember { mutableStateOf(true) }
+    val coroutineScope = rememberCoroutineScope()
+
+    fun loadReports() {
+        coroutineScope.launch {
+            isLoading = true
+            reports = fetchReportsFromGoogleSheet()
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 0) {
+            loadReports()
+        }
+    }
 
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            WattWatchBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = { selectedTab = it }
-            )
+            if (selectedTab != 1) { // Optional: hide bottom bar on report screen, or keep it. Let's keep it.
+                WattWatchBottomBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = { selectedTab = it }
+                )
+            }
         }
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            // Top Bar: Logo + Avatar + Logout
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                WattWatchLogo()
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(LimeAccent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = getInitials(userName),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ForestGreen
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    IconButton(
-                        onClick = onLogoutClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                            contentDescription = "Log out",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+        if (selectedTab == 1) {
+            Box(modifier = Modifier.padding(innerPadding)) {
+                ReportScreen(
+                    onSubmit = { report ->
+                        // The LaunchedEffect will refetch from Google Sheets, so we just switch tab
+                        selectedTab = 0
+                    },
+                    onCancel = { selectedTab = 0 }
+                )
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Greeting Section
-            Text(
-                text = "ENERGY REPORTING",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = TextSecondary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Good afternoon, $userName.",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Spot something wasting energy? Let the hostel team know.",
-                fontSize = 14.sp,
-                color = TextSecondary
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Primary Report Action Button
-            Button(
-                onClick = { /* Open report modal/screen */ },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+        } else {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
-                Text(
-                    text = "+  Report an issue",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // 2-Column Stat Cards
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Outlined.Schedule,
-                    iconBg = BadgeYellowBg,
-                    iconTint = BadgeYellowText,
-                    count = "1",
-                    label = "Open reports"
-                )
-                StatCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Outlined.Check,
-                    iconBg = BadgeGreenBg,
-                    iconTint = BadgeGreenText,
-                    count = "1",
-                    label = "Resolved"
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Quick Reminder Dark Navy Banner
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = DeepNavy),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+                // Top Bar: Logo + Avatar + Logout
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "QUICK REMINDER",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp,
-                            color = Color.White.copy(alpha = 0.7f)
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = "Last one out?",
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.8f)
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Switch it off.",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
+                    WattWatchLogo()
 
-                    Icon(
-                        imageVector = Icons.Outlined.Lightbulb,
-                        contentDescription = null,
-                        tint = LimeAccent,
-                        modifier = Modifier.size(32.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(LimeAccent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = getInitials(userName),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ForestGreen
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        IconButton(
+                            onClick = { loadReports() },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Refresh",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onLogoutClick,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "Log out",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Greeting Section
+                Text(
+                    text = "ENERGY REPORTING",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Good afternoon, $userName.",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Spot something wasting energy? Let the hostel team know.",
+                    fontSize = 14.sp,
+                    color = TextSecondary
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Primary Report Action Button
+                Button(
+                    onClick = { selectedTab = 1 },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = "+  Report an issue",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-            // Recent Activity Section
-            Text(
-                text = "YOUR ACTIVITY",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = TextSecondary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Recent reports",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
+                // 2-Column Stat Cards
+                val openReports = reports.count { !it.isResolved }
+                val resolvedReports = reports.count { it.isResolved }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Activity Feed Card
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardSurface),
-                border = BorderStroke(1.dp, BorderSubtle),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    ActivityItem(
-                        icon = Icons.Outlined.Lightbulb,
-                        title = "Lights left on",
-                        statusText = "REPORTED",
-                        statusBg = BadgeYellowBg,
-                        statusTextColor = BadgeYellowText,
-                        description = "Corridor lights on during daylight",
-                        locationAndTime = "Block C · 2nd floor   Today 10:42 AM"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.Schedule,
+                        iconBg = BadgeYellowBg,
+                        iconTint = BadgeYellowText,
+                        count = openReports.toString(),
+                        label = "Open reports"
                     )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 14.dp),
-                        color = BorderSubtle
+                    StatCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.Check,
+                        iconBg = BadgeGreenBg,
+                        iconTint = BadgeGreenText,
+                        count = resolvedReports.toString(),
+                        label = "Resolved"
                     )
+                }
 
-                    ActivityItem(
-                        icon = Icons.Outlined.Air,
-                        title = "Fan running",
-                        statusText = "RESOLVED",
-                        statusBg = BadgeGreenBg,
-                        statusTextColor = BadgeGreenText,
-                        description = "Common room ceiling fan left on overnight",
-                        locationAndTime = "Block C · Ground floor   Yesterday"
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Quick Reminder Dark Navy Banner
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = DeepNavy),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "QUICK REMINDER",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                                color = Color.White.copy(alpha = 0.7f)
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Text(
+                                text = "Last one out?",
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.8f)
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Switch it off.",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+
+                        Icon(
+                            imageVector = Icons.Outlined.Lightbulb,
+                            contentDescription = null,
+                            tint = LimeAccent,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Recent Activity Section
+                Text(
+                    text = "YOUR ACTIVITY",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = TextSecondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Recent reports",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (isLoading) {
+                    Text(
+                        text = "Loading reports...",
+                        fontSize = 14.sp,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(vertical = 16.dp)
                     )
+                } else if (reports.isEmpty()) {
+                    Text(
+                        text = "No recent reports.",
+                        fontSize = 14.sp,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                } else {
+                    // Activity Feed Card
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = CardSurface),
+                        border = BorderStroke(1.dp, BorderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            reports.forEachIndexed { index, report ->
+                                ActivityItem(
+                                    icon = Icons.Outlined.Lightbulb,
+                                    title = report.title,
+                                    statusText = if (report.isResolved) "RESOLVED" else "REPORTED",
+                                    statusBg = if (report.isResolved) BadgeGreenBg else BadgeYellowBg,
+                                    statusTextColor = if (report.isResolved) BadgeGreenText else BadgeYellowText,
+                                    description = "${report.name}: ${report.description}",
+                                    locationAndTime = "${report.location}   ${report.time}"
+                                )
+
+                                if (index < reports.size - 1) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 14.dp),
+                                        color = BorderSubtle
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

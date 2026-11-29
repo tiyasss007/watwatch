@@ -1,49 +1,107 @@
-# ⚡ WattWatch — Campus Energy Wastage Reporting App
+⚡ WattWatch — Hostel Energy Reporting App
 
-**WattWatch** is a native Android application built with **Kotlin** and **Jetpack Compose** that empowers university students to report, track, and help eliminate unnecessary electricity usage across campus hostels and academic blocks.
+WattWatch is an Android mobile application built with Kotlin and Jetpack Compose that empowers hostel residents to report wasted electricity (unattended fans, lights, and air conditioners) in seconds. Reports are logged directly to a shared Google Sheet via a serverless Google Apps Script webhook, allowing hostel wardens to track and resolve issues in real time without needing a separate admin app.
 
----
+📱 App Screenshots
 
-## 📱 Overview
+Sign-In Screen
 
-Lights, fans, and air conditioners left running in empty classrooms, corridors, and hostel common areas lead to significant daily energy waste. WattWatch bridges the gap between students and campus maintenance by making energy-wastage reporting fast, structured, and actionable—automatically routing alerts to the appropriate hostel warden or block supervisor.
+Live Home Dashboard
 
-<img width="332" height="710" alt="Screenshot 2026-11-23 at 12 31 09 PM" src="https://github.com/user-attachments/assets/8307bb61-2941-44ef-a1d5-59aeae946052" />
+Report an Issue Form
 
----
+Warden Google Sheet
 
-## ✨ Key Features
+Google Sign-In with warm cream & forest green Material 3 UI
 
-* **Student & Warden Authentication:** Secure sign-up and login flow tailored for campus residents and staff.
-* **Quick Wastage Reporting:** Log energy wastage in seconds by selecting the exact **Hostel / Academic Block**, floor/room number, and appliance type (Lights, Fans, AC, Water Coolers, etc.).
-* **Photo Proof Attachment:** Capture and attach real-time evidence directly through the app to verify reported incidents.
-* **Automated Warden Notifications:** Automatically triggers alerts/notifications to the assigned hostel warden or maintenance team upon report submission.
-* **Live Report Tracking:** View submitted reports and monitor resolution status (`Pending`, `In Progress`, `Resolved`).
-* **Modern Jetpack Compose UI:** Built using Material 3 guidelines with clean, responsive layouts and intuitive navigation.
+Real-time Open vs. Resolved counters & activity feed
 
----
+Quick block/room reporting with optional anonymity
 
-## 🛠️ Tech Stack
+5-column live log where typing done resolves issues
 
-* **Language:** Kotlin
-* **UI Toolkit:** Jetpack Compose (Material 3)
-* **Architecture:** MVVM (Model-View-ViewModel)
-* **Navigation:** Jetpack Navigation Compose
-* **Backend & Auth:** Firebase Authentication / Cloud Firestore / Cloud Storage *(update if using a custom REST backend)*
-* **IDE:** Android Studio
+✨ Key Features
 
----
+One-Tap Campus Authentication: Streamlined Google Sign-In flow to verify student identity quickly.
 
-## 📂 Project Structure
+Live Energy Dashboard: Displays real-time Open reports and Resolved metric cards alongside a scrollable Recent reports activity feed with color-coded status badges (REPORTED in yellow, RESOLVED in green).
 
-```text
-app/src/main/java/com/tiyas/wattwatch/
-├── ui/
-│   ├── theme/          # Color palette, typography, and Material 3 theme
-│   ├── auth/           # Login and Registration screens
-│   ├── home/           # Dashboard and active energy reports feed
-│   ├── report/         # Wastage submission form & camera/image upload
-│   └── profile/        # User details, report history, and settings
-├── model/              # Data classes for Reports, Users, and Blocks
-├── viewmodel/          # State management and business logic
-└── MainActivity.kt     # Entry point and NavHost setup
+Frictionless Issue Reporting: Pre-populated hostel block/room defaults (bh1-bblock-404), optional student name (defaults to Anonymous), and input validation guardrails.
+
+Zero-Backend Two-Way Sync: Uses Google Apps Script (doPost & doGet) connected to Google Sheets—eliminating server hosting costs while giving wardens a familiar spreadsheet interface.
+
+One-Word Resolution Workflow: When a warden types done or Done into the Status column of the Google Sheet, the Android app automatically updates the report badge to RESOLVED and recalculates dashboard counters.
+
+🛠️ Tech Stack
+
+Language: Kotlin
+
+UI Toolkit: Jetpack Compose (Material 3)
+
+Concurrency: Kotlin Coroutines (Dispatchers.IO)
+
+Networking & Parsing: Native java.net.HttpURLConnection & org.json (zero third-party network bloat)
+
+Backend / Database: Google Apps Script Web App + Google Sheets
+
+🔄 How It Works (Architecture)
+
+┌───────────────────┐    HTTP POST (JSON)     ┌──────────────────────────┐
+│  WattWatch App    │ ──────────────────────► │  Google Apps Script      │
+│ (Jetpack Compose) │                         │  doPost(e) / doGet(e)    │
+│                   │ ◄────────────────────── │                          │
+└───────────────────┘    HTTP GET (JSON [])   └────────────┬─────────────┘
+                                                           │ Appends & Reads
+                                                           ▼
+                                              ┌──────────────────────────┐
+                                              │  Google Sheets Ledger    │
+                                              │  [Time|Name|Loc|Desc|St] │
+                                              └──────────────────────────┘
+
+
+Submitting a Report (doPost): When a student taps Submit Report, ReportScreen dispatches a background coroutine that sends a JSON payload (name, location, description) to the Apps Script /exec webhook, appending a new timestamped row to the spreadsheet.
+
+Fetching Live Status (doGet): On launch or when tapping the top-bar Refresh button, HomeScreen calls fetchReportsFromGoogleSheet(), which parses the spreadsheet rows in reverse chronological order and checks whether Column E (Status) equals "done" (case-insensitive).
+
+🚀 Setup & Installation
+
+1. Google Sheets & Apps Script Backend
+
+Create a new Google Sheet with the following headers in Row 1 (A1:E1):
+Timestamp | Student Name | Location | Description | Status
+
+Open Extensions > Apps Script and deploy a Web App containing doPost(e) (to append rows) and doGet(e) (to return rows as JSON).
+
+Set Execute as to Me and Who has access to Anyone, then copy the generated /exec Web App URL.
+
+2. Android Project Configuration
+
+Clone this repository:
+
+git clone https://github.com/tiyasss007/watwatch.git
+
+
+Open the project in Android Studio (Ladybug or newer recommended).
+
+Open app/src/main/java/com/example/watwatch/report.kt and paste your Apps Script URL into GOOGLE_SHEET_WEBHOOK_URL:
+
+const val GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec"
+
+
+Ensure <uses-permission android:name="android.permission.INTERNET" /> is declared in AndroidManifest.xml.
+
+Build and run the app on an Android emulator or physical device (API 24+).
+
+📂 Project Structure
+
+app/src/main/java/com/example/watwatch/
+├── MainActivity.kt      # App entry point, LoginScreen, HomeScreen, StatCards & BottomBar
+├── report.kt            # ReportScreen form UI, sendReportToGoogleSheet(), fetchReportsFromGoogleSheet()
+└── ui/theme/            # Custom Cream, Forest Green, Lime Accent & Deep Navy Material 3 theme
+
+
+👨‍💻 Author
+
+Tiyas Das
+
+B.Tech — Lovely Professional University, Phagwara, Punjab
